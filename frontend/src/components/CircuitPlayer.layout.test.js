@@ -17,3 +17,18 @@ describe('Circuit timer on short landscape screens (#1911)', () => {
     expect(landscape).toContain('.cp-run .cp-stop{grid-column:1/-1;grid-row:5}')
   })
 })
+
+// jsdom lays nothing out, so this reads the rules that keep the buttons above Android's navigation bar.
+describe('Circuit timer taller than the screen', () => {
+  const rule = sel => css.split('\n' + sel + '{')[1]?.split('}')[0] || ''
+  it('lets the body grow, so the bottom padding stays below the last button', () => {
+    expect(rule('.cp-screen')).toContain('align-items:flex-start')
+    expect(rule('.cp-screen')).toContain('calc(var(--sab) + 16px)')
+    expect(rule('.cp-body')).toContain('min-height:100%')
+  })
+  it('shrinks the ring, and the digits with it, before the buttons leave the screen', () => {
+    expect(rule('.cp-clock')).toContain('var(--dvh100) - var(--sat) - var(--sab)')
+    expect(rule('.cp-clock')).toContain('width:min(72vw,40vh,320px,var(--cp-fit))')
+    expect(css).toContain('@media (max-width:600px){.cp-time{font-size:min(clamp(3.5rem,19vw,6.5rem),27cqw)}}')
+  })
+})

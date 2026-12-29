@@ -74,6 +74,22 @@ describe('system bars follow the theme on Android', () => {
   })
 })
 
+// A dark app on a phone in light mode: Android coloured the strip behind the three buttons after the
+// phone's theme, and Capacitor's SystemBars set the icons back to it on every configuration change.
+describe('the bars keep the app\'s theme on a phone with the other one', () => {
+  const plugin = readFileSync(new URL('../../android/app/src/main/java/ch/duartesantos/opengym/BarIconsPlugin.java', import.meta.url), 'utf8')
+  it('sets the last style again, after Capacitor\'s own plugin', () => {
+    expect(plugin).toMatch(/handleOnConfigurationChanged\(Configuration newConfig\) \{[\s\S]*?\.post\(this::applyStyle\)/)
+    expect(plugin).toMatch(/handleOnResume\(\) \{[\s\S]*?applyStyle\(\)/)
+  })
+  it('gives the three-button strip the app\'s colour, opaque, or Android falls back to its own', () => {
+    expect(plugin).toMatch(/setNavigationBarColor\(light \? 0xFF[0-9A-F]{6} : 0xFF000000\)/)
+  })
+  it('leaves the bars alone until the page has asked', () => {
+    expect(plugin).toMatch(/private void applyStyle\(\) \{[\s\S]*?if \(light == null/)
+  })
+})
+
 describe('the accent reaches what Android draws itself (#980)', () => {
   it('sends each accent once, a preset key or an own colour', async () => {
     const { setSystemAccent } = await import('./system-bars.js')

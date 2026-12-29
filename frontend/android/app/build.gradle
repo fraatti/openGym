@@ -41,7 +41,7 @@ android {
             // Test build installs side-by-side with the real app: its own applicationId, so both
             // can live on one device. The name/icon label is overridden by the debug resource
             // overlay in src/debug/res. The release build (the "real" app) is untouched.
-            applicationIdSuffix ".test"
+            applicationIdSuffix ".fix"
         }
     }
     // Library files the app never reads at runtime. DebugProbesKt.bin is the coroutines debug

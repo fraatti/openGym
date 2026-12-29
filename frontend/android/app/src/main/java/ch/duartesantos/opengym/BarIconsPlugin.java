@@ -2,6 +2,7 @@ package ch.duartesantos.opengym;
 
 import android.app.Activity;
 import android.content.res.Configuration;
+import android.graphics.Color;
 import android.os.Build;
 import android.view.Window;
 import androidx.core.view.WindowCompat;
@@ -21,14 +22,14 @@ import com.getcapacitor.annotation.CapacitorPlugin;
  *
  * With three buttons Android also lays its own strip behind them, coloured after the activity's
  * window background, not the page's theme: it can be pale, with dark buttons, under a dark app.
- * A navigation bar colour of our own replaces both, so a dark app gets a dark strip.
+ * A navigation bar colour of our own replaces both: the page's, which differs from style to style.
  *
  * Capacitor's own SystemBars plugin sets the icons back to the phone's theme on every configuration
  * change (a rotation, say), and the page, whose theme has not changed, does not send its own again:
  * the whole status bar went black on black. So the last style is kept here and set once more after that.
  *
  * Usage from JS:
- *   registerPlugin('BarIcons').setStyle({ light: true })
+ *   registerPlugin('BarIcons').setStyle({ light: true, color: '#f2f2f7' })
  *   registerPlugin('BarIcons').setAccent({ accent: 'sky' })   // or '#rrggbb' (AccentTheme.java)
  */
 @CapacitorPlugin(name = "BarIcons")
@@ -36,10 +37,12 @@ public class BarIconsPlugin extends Plugin {
 
     /** What the page last asked for; null until it has. Main thread only. */
     private Boolean light;
+    private int barColor;
 
     @PluginMethod
     public void setStyle(PluginCall call) {
         final boolean wanted = Boolean.TRUE.equals(call.getBoolean("light", false));
+        final int color = parseColor(call.getString("color"), wanted ? 0xFFF2F2F7 : 0xFF000000);
         final Activity activity = getActivity();
         if (Build.VERSION.SDK_INT < 35 || activity == null) {
             call.resolve();
@@ -47,6 +50,7 @@ public class BarIconsPlugin extends Plugin {
         }
         activity.runOnUiThread(() -> {
             light = wanted;
+            barColor = color;
             applyStyle();
             call.resolve();
         });
@@ -71,10 +75,18 @@ public class BarIconsPlugin extends Plugin {
         if (light == null || activity == null) return;
         Window window = activity.getWindow();
         // First: it also clears the dark buttons that Android forces on a light window background.
-        window.setNavigationBarColor(light ? 0xFFF2F2F7 : 0xFF000000);
+        window.setNavigationBarColor(barColor);
         WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(window, window.getDecorView());
         bars.setAppearanceLightStatusBars(light);
         bars.setAppearanceLightNavigationBars(light);
+    }
+
+    private static int parseColor(String color, int fallback) {
+        try {
+            return color == null ? fallback : Color.parseColor(color);
+        } catch (IllegalArgumentException e) {
+            return fallback;
+        }
     }
 
     /** The accent for the native selection handles and caret (#980): kept for the next start, laid over the theme now. */

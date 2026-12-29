@@ -41,6 +41,14 @@ describe('system bars follow the theme on Android', () => {
     expect(h.calls).toEqual([['setStyle', { light: true }], ['setStyle', { light: false }]])
   })
 
+  it('sends the style\'s page colour, and again when only that changes', async () => {
+    const { setSystemBarsLight } = await import('./system-bars.js')
+    await setSystemBarsLight(true, '#f2f2f7')
+    await setSystemBarsLight(true, '#f4f2ed')
+    await setSystemBarsLight(true, '#f4f2ed')
+    expect(h.calls).toEqual([['setStyle', { light: true, color: '#f2f2f7' }], ['setStyle', { light: true, color: '#f4f2ed' }]])
+  })
+
   it('on iOS, Capacitor\'s SystemBars sets the status bar style', async () => {
     h.platform = 'ios'
     const { setSystemBarsLight } = await import('./system-bars.js')
@@ -64,7 +72,7 @@ describe('system bars follow the theme on Android', () => {
 
   it('the app sends every resolved theme, and the activity registers the plugin', () => {
     const app = readFileSync(new URL('../App.jsx', import.meta.url), 'utf8')
-    expect(app).toMatch(/function applyPrefs[\s\S]*?setSystemBarsLight\(de\.dataset\.theme === 'light'\)/)
+    expect(app).toMatch(/function applyPrefs[\s\S]*?setSystemBarsLight\(de\.dataset\.theme === 'light', bar\)/)
     const dir = '../../android/app/src/main/java/ch/duartesantos/opengym/'
     const activity = readFileSync(new URL(dir + 'MainActivity.java', import.meta.url), 'utf8')
     const plugin = readFileSync(new URL(dir + 'BarIconsPlugin.java', import.meta.url), 'utf8')
@@ -82,8 +90,9 @@ describe('the bars keep the app\'s theme on a phone with the other one', () => {
     expect(plugin).toMatch(/handleOnConfigurationChanged\(Configuration newConfig\) \{[\s\S]*?\.post\(this::applyStyle\)/)
     expect(plugin).toMatch(/handleOnResume\(\) \{[\s\S]*?applyStyle\(\)/)
   })
-  it('gives the three-button strip the app\'s colour, opaque, or Android falls back to its own', () => {
-    expect(plugin).toMatch(/setNavigationBarColor\(light \? 0xFF[0-9A-F]{6} : 0xFF000000\)/)
+  it('gives the three-button strip the page\'s colour, or Android falls back to its own', () => {
+    expect(plugin).toMatch(/barColor = color;[\s\S]*setNavigationBarColor\(barColor\)/)
+    expect(plugin).toMatch(/parseColor\(call\.getString\("color"\), wanted \? 0xFF[0-9A-F]{6} : 0xFF000000\)/)
   })
   it('leaves the bars alone until the page has asked', () => {
     expect(plugin).toMatch(/private void applyStyle\(\) \{[\s\S]*?if \(light == null/)

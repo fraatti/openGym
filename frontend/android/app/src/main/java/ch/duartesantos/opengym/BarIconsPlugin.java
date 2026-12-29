@@ -1,6 +1,7 @@
 package ch.duartesantos.opengym;
 
 import android.app.Activity;
+import android.content.res.Configuration;
 import android.os.Build;
 import android.view.Window;
 import androidx.core.view.WindowCompat;
@@ -18,6 +19,14 @@ import com.getcapacitor.annotation.CapacitorPlugin;
  * follow with dark icons on light and light icons on dark. Before Android 15 the bars keep their
  * own background and there is nothing to change.
  *
+ * With three buttons Android also lays its own strip behind them, coloured after the activity's
+ * window background, not the page's theme: it can be pale, with dark buttons, under a dark app.
+ * A navigation bar colour of our own replaces both, so a dark app gets a dark strip.
+ *
+ * Capacitor's own SystemBars plugin sets the icons back to the phone's theme on every configuration
+ * change (a rotation, say), and the page, whose theme has not changed, does not send its own again:
+ * the whole status bar went black on black. So the last style is kept here and set once more after that.
+ *
  * Usage from JS:
  *   registerPlugin('BarIcons').setStyle({ light: true })
  *   registerPlugin('BarIcons').setAccent({ accent: 'sky' })   // or '#rrggbb' (AccentTheme.java)
@@ -25,21 +34,47 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 @CapacitorPlugin(name = "BarIcons")
 public class BarIconsPlugin extends Plugin {
 
+    /** What the page last asked for; null until it has. Main thread only. */
+    private Boolean light;
+
     @PluginMethod
     public void setStyle(PluginCall call) {
-        final boolean light = Boolean.TRUE.equals(call.getBoolean("light", false));
+        final boolean wanted = Boolean.TRUE.equals(call.getBoolean("light", false));
         final Activity activity = getActivity();
         if (Build.VERSION.SDK_INT < 35 || activity == null) {
             call.resolve();
             return;
         }
         activity.runOnUiThread(() -> {
-            Window window = activity.getWindow();
-            WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(window, window.getDecorView());
-            bars.setAppearanceLightStatusBars(light);
-            bars.setAppearanceLightNavigationBars(light);
+            light = wanted;
+            applyStyle();
             call.resolve();
         });
+    }
+
+    @Override
+    protected void handleOnConfigurationChanged(Configuration newConfig) {
+        super.handleOnConfigurationChanged(newConfig);
+        // Posted: the plugins hear of the change in no fixed order, and this has to come after SystemBars.
+        if (light != null && getActivity() != null) getActivity().getWindow().getDecorView().post(this::applyStyle);
+    }
+
+    @Override
+    protected void handleOnResume() {
+        super.handleOnResume();
+        applyStyle();
+    }
+
+    @SuppressWarnings("deprecation") // setNavigationBarColor: still what colours the three-button strip
+    private void applyStyle() {
+        Activity activity = getActivity();
+        if (light == null || activity == null) return;
+        Window window = activity.getWindow();
+        // First: it also clears the dark buttons that Android forces on a light window background.
+        window.setNavigationBarColor(light ? 0xFFF2F2F7 : 0xFF000000);
+        WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(window, window.getDecorView());
+        bars.setAppearanceLightStatusBars(light);
+        bars.setAppearanceLightNavigationBars(light);
     }
 
     /** The accent for the native selection handles and caret (#980): kept for the next start, laid over the theme now. */
